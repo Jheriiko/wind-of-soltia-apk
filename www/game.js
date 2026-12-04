@@ -11,21 +11,47 @@
   window.addEventListener("resize", resize);
   resize();
 
+  // ===== AUDIO CHIPTUNE & RPG SFX =====
   let audioCtx = null;
-  function playSfx(freq, dur = 0.08, type = "square", vol = 0.05) {
+  let soundEnabled = true;
+
+  function ensureAudio() {
+    if (!soundEnabled) return null;
     try {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function playSfx(freqStart, freqEnd = null, dur = 0.09, type = "square", vol = 0.055, delay = 0) {
+    const a = ensureAudio();
+    if (!a) return;
+    try {
+      const t0 = a.currentTime + delay;
+      const osc = a.createOscillator();
+      const gain = a.createGain();
       osc.type = type;
-      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.frequency.setValueAtTime(Math.max(40, freqStart), t0);
+      if (freqEnd !== null) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), t0 + dur);
+      }
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(vol, t0 + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
       osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + dur);
+      gain.connect(a.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.01);
     } catch (_) {}
+  }
+
+  function playArpeggio(notes, stepDur = 0.065, type = "triangle", vol = 0.06) {
+    notes.forEach((n, idx) => {
+      playSfx(n, n * 1.03, stepDur * 1.15, type, vol, idx * stepDur);
+    });
   }
 
   const CLASSES = [
@@ -48,22 +74,22 @@
     { name: "Caverna Volcánica", ground: "#47201a", path: "#7d3528", border: "#260f0c", safe: false, quest: "Vence al Señor Ígneo de Soltia" }
   ];
 
-  // ===== ARTE PIXEL (generado por código, sin archivos externos) =====
+  // ===== ARTE PIXEL DETALLADO =====
   const cache = {};
   function mk(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
   function painter(g) {
     return {
       r(x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); },
-      e(cx, cy, rx, ry, c) { // elipse sin suavizado
+      e(cx, cy, rx, ry, c) {
         g.fillStyle = c;
         for (let y = -ry; y <= ry; y++) {
-          const w = Math.round(rx * Math.sqrt(1 - (y * y) / ((ry + 0.5) * (ry + 0.5))));
+          const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y * y) / ((ry + 0.5) * (ry + 0.5)))));
           g.fillRect(cx - w, cy + y, w * 2, 1);
         }
       }
     };
   }
-  function outline(c, color = "#17111f") {
+  function outline(c, color = "#140f1c") {
     const g = c.getContext("2d"), { width: w, height: h } = c;
     const src = g.getImageData(0, 0, w, h).data;
     const solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && src[(y * w + x) * 4 + 3] > 0;
@@ -88,118 +114,243 @@
 
   function heroSprite(cls, frame) {
     const c = CLASSES[cls];
-    return sprite(`h${cls}_${frame}`, 32, 32, p => {
-      const A = c.armor, Ad = shade(A, 0.65), Al = shade(A, 1.35), C = c.cape, Cd = shade(C, 0.65);
+    return sprite(`h_v2_${cls}_${frame}`, 32, 32, p => {
+      const A = c.armor, Ad = shade(A, 0.62), Al = shade(A, 1.38), C = c.cape, Cd = shade(C, 0.62), Cl = shade(C, 1.25);
       const step = [0, 2, 0, -2][frame], bob = frame % 2;
-      // capa
-      p.r(8, 14 + bob, 8, 10, C); p.r(6, 19 + bob, 5, 7, C); p.r(6, 23 + bob, 3, 3, Cd); p.r(9, 16 + bob, 2, 9, Cd);
-      // piernas y botas
-      p.r(12 + step, 23, 3, 5, "#4a3b55"); p.r(17 - step, 23, 3, 5, "#5b4a68");
-      p.r(11 + step, 27, 5, 3, "#6d4126"); p.r(17 - step, 27, 5, 3, "#8a5430");
-      // torso
-      p.r(11, 15 + bob, 10, 9, A); p.r(11, 15 + bob, 3, 9, Ad); p.r(18, 16 + bob, 2, 5, Al);
-      p.r(11, 21 + bob, 10, 2, "#5d3a1a"); p.r(15, 21 + bob, 2, 2, "#ffd54f");
-      p.r(9, 15 + bob, 4, 4, Al); p.r(19, 15 + bob, 4, 4, Al);
-      // cabeza
-      p.r(11, 6 + bob, 11, 9, "#f6c39a"); p.r(11, 13 + bob, 11, 2, "#d99a76");
-      p.r(18, 9 + bob, 2, 3, "#2b1b3d"); p.r(18, 9 + bob, 1, 1, "#fff");
+
+      p.r(7, 13 + bob, 9, 12, Cd);
+      p.r(8, 13 + bob, 7, 10, C);
+      p.r(8, 13 + bob, 7, 1, Cl);
+      p.r(5, 19 + bob, 5, 8, C);
+      p.r(5, 25 + bob, 4, 2, Cd);
+      p.r(9, 16 + bob, 2, 9, Cd);
+
+      p.r(12 + step, 23, 3, 5, "#3e3148");
+      p.r(13 + step, 23, 1, 5, "#5c4a6b");
+      p.r(17 - step, 23, 3, 5, "#4d3d5c");
+      p.r(18 - step, 23, 1, 5, "#6f5982");
+      p.r(11 + step, 27, 5, 3, "#5e361e");
+      p.r(11 + step, 27, 5, 1, "#8a5430");
+      p.r(17 - step, 27, 5, 3, "#6e4024");
+      p.r(17 - step, 27, 5, 1, "#a3653b");
+
+      p.r(11, 14 + bob, 10, 10, A);
+      p.r(11, 14 + bob, 3, 10, Ad);
+      p.r(14, 15 + bob, 4, 5, Al);
+      p.r(11, 21 + bob, 10, 2, "#4e2f15");
+      p.r(12, 21 + bob, 8, 1, "#7a4921");
+      p.r(15, 21 + bob, 2, 2, "#ffd54f");
+      p.r(15, 21 + bob, 1, 1, "#fff9c4");
+
+      p.r(9, 14 + bob, 4, 4, Al);
+      p.r(9, 17 + bob, 4, 1, Ad);
+      p.r(19, 14 + bob, 4, 4, Al);
+      p.r(19, 17 + bob, 4, 1, Ad);
+
+      p.r(11, 6 + bob, 11, 9, "#f7c79e");
+      p.r(11, 13 + bob, 11, 2, "#d4926c");
+      p.r(18, 9 + bob, 2, 3, "#241533");
+      p.r(18, 9 + bob, 1, 1, "#ffffff");
+      p.r(19, 11 + bob, 1, 1, "#f48fb1");
+
       const H = ["#f2c14e", "#8d4a2f", "#d9d4f2"][cls];
-      p.r(10, 3 + bob, 12, 4, H); p.r(9, 5 + bob, 5, 8, H); p.r(13, 2 + bob, 6, 1, H);
-      p.r(19, 6 + bob, 3, 2, H); p.r(9, 10 + bob, 2, 4, shade(H, 0.7)); p.r(13, 3 + bob, 6, 1, shade(H, 1.2));
-      if (cls === 0) { p.r(10, 7 + bob, 12, 1, "#c62828"); p.r(7, 8 + bob, 3, 2, "#c62828"); }
-      // arma
+      p.r(10, 3 + bob, 12, 4, H);
+      p.r(9, 5 + bob, 5, 8, H);
+      p.r(13, 2 + bob, 6, 1, shade(H, 1.25));
+      p.r(19, 6 + bob, 3, 2, shade(H, 1.15));
+      p.r(9, 10 + bob, 2, 4, shade(H, 0.68));
       if (cls === 0) {
-        p.r(24, 4 + bob, 3, 15, c.weapon); p.r(26, 5 + bob, 1, 14, "#90a4ae"); p.r(25, 3 + bob, 1, 1, c.weapon);
-        p.r(22, 19 + bob, 7, 2, "#ffca28"); p.r(24, 21 + bob, 3, 3, "#6d4126");
+        p.r(10, 6 + bob, 12, 2, "#c62828");
+        p.r(11, 6 + bob, 10, 1, "#ef5350");
+        p.r(7, 7 + bob, 3, 3, "#b71c1c");
       } else if (cls === 1) {
-        p.r(25, 6 + bob, 2, 23, "#a1713f"); p.r(24, 3 + bob, 4, 5, c.weapon); p.r(25, 1 + bob, 2, 2, c.weapon);
-        p.r(23, 8 + bob, 6, 2, "#fbc02d"); p.r(22, 10 + bob, 3, 3, "#e53935");
+        p.r(11, 2 + bob, 3, 3, "#ffd54f");
+        p.r(12, 5 + bob, 8, 1, "#fbc02d");
       } else {
-        p.r(24, 5 + bob, 3, 14, c.weapon); p.r(25, 3 + bob, 1, 16, "#fff");
-        p.r(22, 19 + bob, 7, 2, "#29b6f6"); p.r(24, 21 + bob, 3, 3, "#4a2b6b");
+        p.r(15, 3 + bob, 2, 2, "#40c4ff");
+        p.r(15, 3 + bob, 1, 1, "#ffffff");
       }
-      // mano
-      p.r(21, 19 + bob, 4, 3, "#f6c39a");
+
+      if (cls === 0) {
+        p.r(24, 3 + bob, 3, 16, c.weapon);
+        p.r(24, 4 + bob, 1, 14, "#ffffff");
+        p.r(26, 5 + bob, 1, 14, "#78909c");
+        p.r(25, 2 + bob, 1, 1, "#ffffff");
+        p.r(22, 19 + bob, 7, 2, "#ffca28");
+        p.r(24, 21 + bob, 3, 3, "#5d361d");
+      } else if (cls === 1) {
+        p.r(25, 6 + bob, 2, 23, "#9c6b39");
+        p.r(25, 6 + bob, 1, 23, "#c48d52");
+        p.r(24, 2 + bob, 4, 5, c.weapon);
+        p.r(24, 2 + bob, 1, 5, "#ffffff");
+        p.r(25, 0 + bob, 2, 2, "#ffffff");
+        p.r(23, 7 + bob, 6, 2, "#fbc02d");
+        p.r(22, 9 + bob, 3, 3, "#e53935");
+      } else {
+        p.r(24, 4 + bob, 3, 15, c.weapon);
+        p.r(25, 2 + bob, 1, 17, "#ffffff");
+        p.r(24, 6 + bob, 1, 10, "#f3e5f5");
+        p.r(22, 19 + bob, 7, 2, "#29b6f6");
+        p.r(24, 21 + bob, 3, 3, "#3e225c");
+      }
+      p.r(21, 19 + bob, 4, 3, "#f7c79e");
     });
   }
 
-  // zona 1: lobo | zona 2: esqueleto | zona 3: demonio de lava
   function enemySprite(zone, boss, frame) {
-    return sprite(`e${zone}_${boss}_${frame}`, 32, 32, p => {
+    return sprite(`e_v2_${zone}_${boss}_${frame}`, 32, 32, p => {
       const f = frame % 2;
       if (zone === 1) {
-        const B = boss ? "#6a4c93" : "#7b6a5c", D = shade(B, 0.65), L = shade(B, 1.35);
-        p.e(18, 19 + f, 10, 6, B); p.e(19, 22 + f, 7, 2, L);
+        const B = boss ? "#6a4c93" : "#7b6a5c", D = shade(B, 0.62), L = shade(B, 1.38);
+        p.e(18, 19 + f, 10, 6, B);
+        p.e(18, 17 + f, 8, 2, L);
+        p.e(19, 22 + f, 7, 2, L);
         [[10, 0], [14, 1], [21, 0], [25, 1]].forEach(([x, k]) => p.r(x, 23, 3, 6 - ((k + f) % 2), k ? B : D));
-        p.r(27, 12 + f, 3, 7, D); p.r(28, 10 + f, 3, 4, L);
-        p.e(9, 14 + f, 6, 5, B); p.r(1, 15 + f, 6, 4, L); p.r(1, 15 + f, 2, 2, "#222");
-        p.r(7, 6 + f, 3, 5, D); p.r(12, 6 + f, 3, 5, B);
-        p.r(7, 12 + f, 2, 2, "#ff5252"); p.r(3, 19 + f, 1, 2, "#fff"); p.r(6, 19 + f, 1, 2, "#fff");
+        p.r(27, 12 + f, 3, 7, D);
+        p.r(28, 9 + f, 3, 4, L);
+        p.e(9, 14 + f, 6, 5, B);
+        p.r(1, 15 + f, 6, 4, L);
+        p.r(1, 15 + f, 2, 2, "#222");
+        p.r(7, 6 + f, 3, 5, D);
+        p.r(12, 6 + f, 3, 5, L);
+        p.r(7, 12 + f, 2, 2, "#ff5252");
+        p.r(7, 12 + f, 1, 1, "#ffffff");
+        p.r(3, 19 + f, 1, 2, "#ffffff");
+        p.r(6, 19 + f, 1, 2, "#ffffff");
         for (let x = 13; x < 25; x += 3) p.r(x, 12 + f, 2, 2, D);
       } else if (zone === 2) {
-        const B = "#e8e0c8", D = "#a89f87";
-        p.e(16, 9 + f, 7, 6, B); p.r(12, 14 + f, 8, 3, B); p.r(12, 8 + f, 3, 3, "#1b1226"); p.r(18, 8 + f, 3, 3, "#1b1226");
-        p.r(13, 9 + f, 1, 1, "#4dfcff"); p.r(19, 9 + f, 1, 1, "#4dfcff"); p.r(14, 15 + f, 1, 2, D); p.r(17, 15 + f, 1, 2, D);
+        const B = "#e8e0c8", D = "#a89f87", L = "#faf6e8";
+        p.e(16, 9 + f, 7, 6, B);
+        p.e(15, 6 + f, 5, 2, L);
+        p.r(12, 14 + f, 8, 3, B);
+        p.r(12, 8 + f, 3, 3, "#1b1226");
+        p.r(18, 8 + f, 3, 3, "#1b1226");
+        p.r(13, 9 + f, 1, 1, "#4dfcff");
+        p.r(19, 9 + f, 1, 1, "#4dfcff");
+        p.r(14, 15 + f, 1, 2, D);
+        p.r(17, 15 + f, 1, 2, D);
         p.r(15, 17 + f, 2, 8, D);
-        [18, 20, 22].forEach(y => p.r(11, y + f, 10, 1, B));
-        p.r(8, 18 + f, 2, 7, B); p.r(22, 18 + f, 2, 7, B);
-        p.r(12, 24, 2, 6, B); p.r(18, 24, 2, 6, B); p.r(10, 29, 4, 2, D); p.r(18, 29, 4, 2, D);
-        p.r(25, 10 + f, 2, 17, "#8d6e63"); p.r(23, 8 + f, 6, 5, "#90a4ae");
-        if (boss) { p.r(9, 2 + f, 14, 3, "#ffca28"); [9, 15, 21].forEach(x => p.r(x, f, 2, 2, "#ffca28")); p.r(8, 17 + f, 16, 3, "#7b1fa2"); }
+        [18, 20, 22].forEach(y => p.r(11, y + f, 10, 1, L));
+        p.r(8, 18 + f, 2, 7, B);
+        p.r(22, 18 + f, 2, 7, B);
+        p.r(12, 24, 2, 6, B);
+        p.r(18, 24, 2, 6, B);
+        p.r(10, 29, 4, 2, D);
+        p.r(18, 29, 4, 2, D);
+        p.r(25, 10 + f, 2, 17, "#8d6e63");
+        p.r(23, 8 + f, 6, 5, "#b0bec5");
+        p.r(24, 8 + f, 4, 1, "#ffffff");
+        if (boss) {
+          p.r(9, 2 + f, 14, 3, "#ffca28");
+          p.r(10, 2 + f, 12, 1, "#fff59d");
+          [9, 15, 21].forEach(x => p.r(x, f, 2, 2, "#ffca28"));
+          p.r(8, 17 + f, 16, 3, "#7b1fa2");
+        }
       } else {
-        const B = boss ? "#8e1f1f" : "#d84315", D = shade(B, 0.65), L = "#ffb300";
-        p.r(2, 9 + f * 2, 8, 9, D); p.r(22, 9 + f * 2, 8, 9, D); p.r(2, 17 + f * 2, 3, 4, D); p.r(27, 17 + f * 2, 3, 4, D);
-        p.e(16, 20 + f, 7, 7, B); p.e(16, 11 + f, 6, 5, B); p.e(16, 21 + f, 3, 4, L); p.e(16, 22 + f, 1, 2, "#fff59d");
-        p.r(8, 3 + f, 3, 6, "#f5deb3"); p.r(21, 3 + f, 3, 6, "#f5deb3"); p.r(10, 7 + f, 2, 2, "#f5deb3"); p.r(20, 7 + f, 2, 2, "#f5deb3");
-        p.r(12, 10 + f, 3, 2, "#ffee58"); p.r(18, 10 + f, 3, 2, "#ffee58"); p.r(13, 14 + f, 7, 1, "#2b0b0b");
-        p.r(11, 26, 3, 5, D); p.r(19, 26, 3, 5, D);
+        const B = boss ? "#8e1f1f" : "#d84315", D = shade(B, 0.62), L = "#ffb300";
+        p.r(2, 9 + f * 2, 8, 9, D);
+        p.r(3, 10 + f * 2, 5, 5, B);
+        p.r(22, 9 + f * 2, 8, 9, D);
+        p.r(24, 10 + f * 2, 5, 5, B);
+        p.r(2, 17 + f * 2, 3, 4, D);
+        p.r(27, 17 + f * 2, 3, 4, D);
+        p.e(16, 20 + f, 7, 7, B);
+        p.e(16, 11 + f, 6, 5, B);
+        p.e(15, 8 + f, 4, 2, shade(B, 1.3));
+        p.e(16, 21 + f, 3, 4, L);
+        p.e(16, 22 + f, 1, 2, "#fff59d");
+        p.r(8, 3 + f, 3, 6, "#f5deb3");
+        p.r(21, 3 + f, 3, 6, "#f5deb3");
+        p.r(10, 7 + f, 2, 2, "#f5deb3");
+        p.r(20, 7 + f, 2, 2, "#f5deb3");
+        p.r(12, 10 + f, 3, 2, "#ffee58");
+        p.r(18, 10 + f, 3, 2, "#ffee58");
+        p.r(12, 10 + f, 1, 1, "#ffffff");
+        p.r(18, 10 + f, 1, 1, "#ffffff");
+        p.r(13, 14 + f, 7, 1, "#2b0b0b");
+        p.r(11, 26, 3, 5, D);
+        p.r(19, 26, 3, 5, D);
       }
     });
   }
 
   function treeSprite(zone) {
-    return sprite(`t${zone}`, 40, 48, p => {
-      if (zone === 3) { // roca volcánica
-        p.e(20, 36, 15, 10, "#3a2a2a"); p.e(17, 31, 9, 8, "#52393a"); p.r(14, 26, 5, 2, "#7a5755");
-        p.r(22, 33, 2, 8, "#ff7043"); p.r(24, 39, 5, 2, "#ffb300"); return;
+    return sprite(`t_v2_${zone}`, 40, 48, p => {
+      if (zone === 3) {
+        p.e(20, 36, 15, 10, "#3a2a2a");
+        p.e(17, 31, 9, 8, "#52393a");
+        p.e(16, 28, 6, 3, "#6d4c4c");
+        p.r(14, 26, 5, 2, "#8d6663");
+        p.r(22, 33, 2, 8, "#ff7043");
+        p.r(24, 39, 5, 2, "#ffb300");
+        p.r(22, 34, 1, 5, "#ffe082");
+        return;
       }
-      if (zone === 2) { // columna en ruinas
-        p.r(13, 12, 14, 30, "#9e978a"); p.r(13, 12, 4, 30, "#716b61"); p.r(23, 12, 2, 30, "#c4bdae");
-        p.r(10, 40, 20, 6, "#8a8377"); p.r(11, 9, 11, 4, "#b5ae9f"); p.r(19, 22, 2, 9, "#4f4a43"); p.r(13, 36, 7, 4, "#5d7a45"); return;
+      if (zone === 2) {
+        p.r(13, 12, 14, 30, "#9e978a");
+        p.r(13, 12, 4, 30, "#716b61");
+        p.r(23, 12, 2, 30, "#c4bdae");
+        p.r(10, 40, 20, 6, "#8a8377");
+        p.r(10, 40, 20, 1, "#b5ae9f");
+        p.r(11, 9, 11, 4, "#b5ae9f");
+        p.r(19, 22, 2, 9, "#4f4a43");
+        p.r(13, 36, 7, 4, "#5d7a45");
+        return;
       }
-      p.r(17, 30, 7, 15, "#6d4c41"); p.r(17, 30, 3, 15, "#4e342e"); p.r(13, 43, 15, 3, "#4e342e");
-      p.e(20, 22, 17, 12, "#1f5c33"); p.e(18, 17, 13, 10, "#2e7d42"); p.e(17, 11, 9, 7, "#43a052");
-      [[12, 8], [19, 6], [9, 17], [24, 15], [15, 22], [28, 22]].forEach(([x, y]) => p.r(x, y, 3, 2, "#7ccc5f"));
+      p.r(17, 30, 7, 15, "#6d4c41");
+      p.r(17, 30, 3, 15, "#4e342e");
+      p.r(22, 31, 1, 13, "#8d6e63");
+      p.r(13, 43, 15, 3, "#4e342e");
+      p.e(20, 22, 17, 12, "#1f5c33");
+      p.e(18, 17, 13, 10, "#2e7d42");
+      p.e(17, 11, 9, 7, "#43a052");
+      [[12, 8], [19, 6], [9, 17], [24, 15], [15, 22], [28, 22]].forEach(([x, y]) => p.r(x, y, 3, 2, "#8be06c"));
     });
   }
 
   function houseSprite(roof, icon) {
-    return sprite("house" + icon, 56, 52, p => {
-      p.r(40, 6, 6, 14, "#8d8078"); p.r(39, 5, 8, 3, "#a89b92");
-      p.r(7, 24, 42, 24, "#e8d3a9"); p.r(7, 24, 42, 4, "#b89f76"); p.r(7, 24, 3, 24, "#6d4c41"); p.r(46, 24, 3, 24, "#6d4c41");
-      for (let i = 0; i < 20; i++) p.r(24 - i, 5 + i, 8 + i * 2, 1, i % 4 === 3 ? shade(roof, 0.65) : roof);
-      p.r(2, 25, 52, 2, shade(roof, 0.5));
-      p.r(23, 33, 10, 15, "#6d4126"); p.r(25, 35, 2, 13, "#8a5430"); p.r(30, 41, 2, 2, "#ffd54f");
-      [12, 37].forEach(x => { p.r(x, 31, 8, 8, "#ffe082"); p.r(x + 3, 31, 1, 8, "#6d4c41"); p.r(x, 34, 8, 1, "#6d4c41"); });
+    return sprite("house_v2_" + icon, 56, 52, p => {
+      p.r(40, 6, 6, 14, "#8d8078");
+      p.r(39, 5, 8, 3, "#b8aba2");
+      p.r(7, 24, 42, 24, "#ecd9b2");
+      p.r(7, 24, 42, 4, "#b89f76");
+      p.r(7, 24, 3, 24, "#6d4c41");
+      p.r(46, 24, 3, 24, "#6d4c41");
+      for (let i = 0; i < 20; i++) {
+        const col = i % 4 === 3 ? shade(roof, 0.62) : (i % 4 === 0 ? shade(roof, 1.2) : roof);
+        p.r(24 - i, 5 + i, 8 + i * 2, 1, col);
+      }
+      p.r(2, 25, 52, 2, shade(roof, 0.48));
+      p.r(23, 33, 10, 15, "#6d4126");
+      p.r(25, 35, 2, 13, "#9c6139");
+      p.r(30, 41, 2, 2, "#ffd54f");
+      [12, 37].forEach(x => {
+        p.r(x, 31, 8, 8, "#ffe082");
+        p.r(x + 1, 32, 2, 2, "#fffde7");
+        p.r(x + 3, 31, 1, 8, "#6d4c41");
+        p.r(x, 34, 8, 1, "#6d4c41");
+      });
       p.r(23, 16, 10, 8, "#5d4037");
-      if (icon === 0) { p.r(25, 18, 6, 2, "#cfd8dc"); p.r(27, 20, 2, 3, "#bcaaa4"); }
-      else if (icon === 1) { p.r(27, 17, 2, 2, "#fff"); p.r(25, 19, 6, 4, "#ef5350"); }
+      if (icon === 0) { p.r(25, 18, 6, 2, "#eceff1"); p.r(27, 20, 2, 3, "#bcaaa4"); }
+      else if (icon === 1) { p.r(27, 17, 2, 2, "#ffffff"); p.r(25, 19, 6, 4, "#ef5350"); }
       else { p.r(27, 17, 2, 4, "#ffee58"); p.r(27, 22, 2, 1, "#ffee58"); }
       p.r(4, 48, 48, 2, "#8c8275");
     });
   }
 
   function chestSprite(open) {
-    return sprite("chest" + open, 20, 18, p => {
-      p.r(2, 8, 16, 8, "#8d5524"); p.r(2, 8, 16, 1, "#5d3a1a");
+    return sprite("chest_v2_" + open, 20, 18, p => {
+      p.r(2, 8, 16, 8, "#8d5524");
+      p.r(3, 9, 14, 2, "#a86a30");
+      p.r(2, 8, 16, 1, "#5d3a1a");
       if (open) { p.r(2, 2, 16, 4, "#6d4126"); p.r(3, 7, 14, 2, "#2b1b12"); }
-      else { p.r(2, 4, 16, 4, "#a86a30"); p.r(4, 3, 12, 1, "#c9853f"); }
-      p.r(5, open ? 9 : 3, 2, open ? 7 : 13, "#ffca28"); p.r(13, open ? 9 : 3, 2, open ? 7 : 13, "#ffca28");
-      if (!open) p.r(9, 8, 3, 4, "#ffee58");
+      else { p.r(2, 4, 16, 4, "#a86a30"); p.r(4, 3, 12, 1, "#d9944c"); }
+      p.r(5, open ? 9 : 3, 2, open ? 7 : 13, "#ffca28");
+      p.r(13, open ? 9 : 3, 2, open ? 7 : 13, "#ffca28");
+      if (!open) { p.r(9, 8, 3, 4, "#ffee58"); p.r(9, 8, 1, 1, "#ffffff"); }
     });
   }
 
-  // Fondo del mapa: se pinta una sola vez por zona y tamaño de pantalla
   let bg = null, bgKey = "";
   function background(zi) {
     const key = `${zi}_${canvas.width}_${canvas.height}`;
@@ -216,14 +367,16 @@
       ["#4a2620", "#3d1f1b", "#5c3028", "#7d4a3a", "#693c30"]
     ][zi];
     p.r(0, 0, w, h, pal[0]);
-    for (let i = 0; i < w * h / 22; i++) p.r(rnd(w), rnd(h), 1 + rnd(3), 1, pal[1 + rnd(2)]);
+    for (let i = 0; i < w * h / 20; i++) p.r(rnd(w), rnd(h), 1 + rnd(3), 1, pal[1 + rnd(2)]);
     const mid = Math.round(h * 0.52) + 6;
     for (let x = 0; x < w; x++) {
       const o = Math.round(Math.sin(x / 17) * 2);
-      p.r(x, mid + o - 7, 1, 15, pal[4]); p.r(x, mid + o - 5, 1, 11, pal[3]);
+      p.r(x, mid + o - 7, 1, 15, pal[4]);
+      p.r(x, mid + o - 5, 1, 11, pal[3]);
+      if (x % 6 === 0) p.r(x, mid + o - 4, 1, 1, shade("#d8be92", 1.1));
     }
     for (let i = 0; i < w / 3; i++) p.r(rnd(w), mid - 4 + rnd(9), 2, 1, pal[4]);
-    for (let i = 0; i < w * h / 700; i++) {
+    for (let i = 0; i < w * h / 650; i++) {
       const x = rnd(w), y = rnd(h);
       if (Math.abs(y - mid) < 10) continue;
       if (zi < 2) {
@@ -245,7 +398,7 @@
     ctx.restore();
   }
   function shadow(x, y, rx) {
-    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.fillStyle = "rgba(0,0,0,0.3)";
     ctx.beginPath(); ctx.ellipse(x, y, rx, rx * 0.3, 0, 0, Math.PI * 2); ctx.fill();
   }
 
@@ -269,9 +422,19 @@
   let chest = null;
   let floats = [];
   let particles = [];
+  let shockwaves = [];
+  let screenShake = 0;
   let bannerText = "";
   let bannerTimer = 0;
   const keys = {};
+
+  function addShake(amount) {
+    screenShake = Math.max(screenShake, amount);
+  }
+
+  function addShockwave(x, y, maxR, color) {
+    shockwaves.push({ x, y, r: 8, maxR, color, life: 16, maxLife: 16 });
+  }
 
   function showBanner(text, frames = 110) {
     bannerText = text;
@@ -322,6 +485,7 @@
     chest = null;
     const z = ZONES[player.zoneIdx];
     showBanner(`Cap.${player.chapter} — ${z.name}`, 100);
+    playArpeggio(z.safe ? [440, 554, 659] : [330, 392, 494], 0.06, "triangle", 0.045);
     if (z.safe) return;
 
     chest = {
@@ -344,6 +508,7 @@
         atk: 11 + player.zoneIdx * 6 + (isBoss ? 8 : 0),
         spd: isBoss ? 1.5 : 1.75 + Math.random() * 0.5,
         boss: isBoss,
+        hitFlash: 0,
         telegraph: 0,
         cd: 40 + Math.floor(Math.random() * 40)
       });
@@ -358,7 +523,7 @@
       player.y = canvas.height * 0.52;
       state = "PLAY";
       setupZone();
-      playSfx(659, 0.14);
+      playArpeggio([523, 659, 784, 1046], 0.065, "square", 0.05);
       return;
     }
     Object.assign(player, c, {
@@ -373,7 +538,15 @@
     });
     state = "PLAY";
     setupZone();
-    playSfx(523, 0.12);
+    playArpeggio([440, 554, 659, 880], 0.065, "square", 0.05);
+  }
+
+  function getVillageStations() {
+    return [
+      { cx: canvas.width * 0.28, cy: canvas.height * 0.34 + 6, roof: "#b8342c", label: "FORJA", icon: 0 },
+      { cx: canvas.width * 0.52, cy: canvas.height * 0.34 + 6, roof: "#2767b0", label: "POSADA", icon: 1 },
+      { cx: canvas.width * 0.75, cy: canvas.height * 0.34 + 6, roof: "#3d8b40", label: "ANCIANO", icon: 2 }
+    ];
   }
 
   function interactVillageOrChest() {
@@ -383,39 +556,41 @@
     const py = player.y + player.h / 2;
 
     if (z.safe) {
-      // Puesto de Forja (izquierda-arriba)
-      if (Math.hypot(px - (canvas.width * 0.28), py - (canvas.height * 0.34)) < 95) {
+      const st = getVillageStations();
+      if (Math.hypot(px - st[0].cx, py - st[0].cy) < 92) {
         const cost = (player.weaponLv + 1) * 50;
         if (player.weaponLv < 9 && (veteranMode || (player.gold >= cost && player.ores >= 1))) {
           if (!veteranMode) { player.gold -= cost; player.ores--; }
           player.weaponLv++;
-          playSfx(880, 0.15);
-          addFloat(player.x, player.y - 16, `Herrero: ¡Arma +${player.weaponLv}!`, "#ffd54f");
+          playArpeggio([587, 784, 988, 1175], 0.06, "square", 0.055);
+          addShockwave(st[0].cx, st[0].cy, 64, "#ffd54f");
+          addFloat(player.x + 24, player.y - 16, `Herrero: ¡Arma +${player.weaponLv}!`, "#ffd54f");
           saveProgress();
         } else {
-          addFloat(player.x, player.y - 16, `Forja pide ${cost}G + 1 Mineral`, "#ffab91");
+          playSfx(210, 150, 0.12, "sawtooth", 0.04);
+          addFloat(player.x + 24, player.y - 16, `Forja pide ${cost}G + 1 Mineral`, "#ffab91");
         }
         return true;
       }
-      // Puesto de Pociones / Descanso (centro-arriba)
-      if (Math.hypot(px - (canvas.width * 0.52), py - (canvas.height * 0.34)) < 95) {
+      if (Math.hypot(px - st[1].cx, py - st[1].cy) < 92) {
         player.hp = player.maxHp;
         player.mp = player.maxMp;
         if (player.gold >= 30) {
           player.gold -= 30;
           player.potions++;
-          addFloat(player.x, player.y - 16, "HP/MP llenos + 1 Poción (-30G)", "#80cbc4");
+          addFloat(player.x + 24, player.y - 16, "HP/MP llenos + 1 Poción (-30G)", "#80cbc4");
         } else {
-          addFloat(player.x, player.y - 16, "Descanso en posada: HP/MP llenos", "#80cbc4");
+          addFloat(player.x + 24, player.y - 16, "Descanso en posada: HP/MP llenos", "#80cbc4");
         }
-        playSfx(659, 0.12);
+        playArpeggio([523, 659, 784], 0.07, "sine", 0.07);
+        addShockwave(px, py, 56, "#80cbc4");
         saveProgress();
         return true;
       }
-      // Anciano de Soltia (derecha-arriba)
-      if (Math.hypot(px - (canvas.width * 0.75), py - (canvas.height * 0.34)) < 95) {
+      if (Math.hypot(px - st[2].cx, py - st[2].cy) < 92) {
+        playArpeggio([494, 659, 740], 0.07, "triangle", 0.055);
         showBanner("Anciano: Cruza al este hacia el Bosque y derrota al Jefe", 130);
-        addFloat(player.x, player.y - 16, "¡Bendición del Viento!", "#fff59d");
+        addFloat(player.x + 24, player.y - 16, "¡Bendición del Viento!", "#fff59d");
         return true;
       }
     }
@@ -426,8 +601,9 @@
       player.gold += bonusGold;
       player.ores += 1;
       player.potions += 1;
-      playSfx(784, 0.14);
-      addFloat(chest.x, chest.y - 12, `¡Cofre! +${bonusGold}G +1 Min +1 Poc`, "#ffd54f");
+      playArpeggio([587, 740, 880, 1175], 0.06, "triangle", 0.065);
+      addShockwave(chest.x + 16, chest.y + 12, 58, "#ffd54f");
+      addFloat(chest.x + 16, chest.y - 12, `¡Cofre! +${bonusGold}G +1 Min +1 Poc`, "#ffd54f");
       saveProgress();
       return true;
     }
@@ -440,7 +616,8 @@
 
     if (mpCost > 0 && !veteranMode) {
       if (player.mp < mpCost) {
-        addFloat(player.x, player.y - 14, "Sin MP", "#ff8a80");
+        playSfx(180, 120, 0.1, "sawtooth", 0.04);
+        addFloat(player.x + 24, player.y - 14, "Sin MP", "#ff8a80");
         return;
       }
       player.mp -= mpCost;
@@ -450,33 +627,59 @@
     player.atkRadius = radius;
     const g = GUARDIANS[player.guardianIdx];
     const dmgBase = (player.atk + g.bonusAtk + player.weaponLv * 7) * mult * (veteranMode ? 5 : 1);
-    playSfx(mult > 2 ? 740 : (mult > 1 ? 587 : 330), 0.1, "square", 0.06);
 
-    for (let i = 0; i < 12; i++) {
+    if (mult >= 4) {
+      playArpeggio([330, 440, 659, 880, 1175], 0.055, "sawtooth", 0.065);
+      addShockwave(player.x + player.w / 2, player.y + player.h / 2, 165, g.color);
+      addShake(9);
+    } else if (mult > 1) {
+      playSfx(620, 240, 0.14, "sawtooth", 0.06);
+      addShockwave(player.x + player.w / 2, player.y + player.h / 2, radius * 0.85, g.color);
+      addShake(5);
+    } else {
+      playSfx(420, 160, 0.085, "square", 0.05);
+      addShake(2);
+    }
+
+    const pCount = mult >= 4 ? 26 : (mult > 1 ? 18 : 12);
+    for (let i = 0; i < pCount; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (mult >= 4 ? 4.5 : 2.5) + Math.random() * 4.5;
       particles.push({
         x: player.x + player.w / 2,
         y: player.y + player.h / 2,
-        vx: (Math.random() - 0.5) * 7,
-        vy: (Math.random() - 0.5) * 7,
-        color: g.color,
-        life: 18
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        color: i % 3 === 0 ? "#ffffff" : g.color,
+        life: 16 + Math.floor(Math.random() * 10)
       });
     }
 
+    let hitAny = false;
     enemies.forEach(e => {
       const dx = (e.x + e.w / 2) - (player.x + player.w / 2);
       const dy = (e.y + e.h / 2) - (player.y + player.h / 2);
       if (Math.hypot(dx, dy) <= radius + e.w / 2) {
+        hitAny = true;
         const dmg = Math.max(1, Math.round(dmgBase + Math.random() * 7));
         e.hp -= dmg;
+        e.hitFlash = 7;
         e.telegraph = 0;
         player.fury = Math.min(100, player.fury + 15);
+        addShockwave(e.x + e.w / 2, e.y + e.h / 2, e.boss ? 56 : 36, g.color);
         addFloat(e.x + e.w / 2, e.y - 10, `-${dmg}`, g.color);
       }
     });
 
+    if (hitAny) {
+      playSfx(190, 85, 0.07, "square", 0.05);
+    }
+
     enemies = enemies.filter(e => {
       if (e.hp <= 0) {
+        playArpeggio(e.boss ? [392, 523, 659, 784, 1046] : [440, 587, 784], 0.06, "triangle", 0.065);
+        addShockwave(e.x + e.w / 2, e.y + e.h / 2, e.boss ? 110 : 54, "#ffd54f");
+        addShake(e.boss ? 8 : 3);
         player.exp += e.boss ? 100 : 28;
         player.gold += e.boss ? 140 : 25;
         player.ores += e.boss ? 2 : (Math.random() < 0.5 ? 1 : 0);
@@ -492,7 +695,8 @@
           player.maxHp += 26; player.hp = player.maxHp;
           player.maxMp += 14; player.mp = player.maxMp;
           player.atk += 5; player.def += 3;
-          playSfx(880, 0.18, "triangle", 0.07);
+          playArpeggio([523, 659, 784, 1046, 1318], 0.075, "square", 0.06);
+          addShockwave(player.x + player.w / 2, player.y + player.h / 2, 95, "#81c784");
           addFloat(player.x + 24, player.y - 24, `¡NIVEL ${player.lv}!`, "#81c784");
         }
         saveProgress();
@@ -504,9 +708,9 @@
 
   function bindHold(id, key) {
     const el = document.getElementById(id);
-    el.addEventListener("touchstart", e => { e.preventDefault(); keys[key] = true; });
+    el.addEventListener("touchstart", e => { e.preventDefault(); ensureAudio(); keys[key] = true; });
     el.addEventListener("touchend", e => { e.preventDefault(); keys[key] = false; });
-    el.addEventListener("mousedown", () => keys[key] = true);
+    el.addEventListener("mousedown", () => { ensureAudio(); keys[key] = true; });
     el.addEventListener("mouseup", () => keys[key] = false);
   }
   bindHold("btnUp", "ArrowUp");
@@ -519,6 +723,7 @@
   document.getElementById("btnSkill2").onclick = () => performAttack(2.4, 118, 25);
   document.getElementById("btnFury").onclick = () => {
     if (player.fury < 100 && !veteranMode) {
+      playSfx(240, 180, 0.08, "triangle", 0.04);
       addFloat(player.x + 24, player.y - 16, `Furia ${player.fury}%`, "#ffb74d");
       return;
     }
@@ -533,11 +738,13 @@
       if (!veteranMode) player.potions--;
       player.hp = Math.min(player.maxHp, player.hp + 95);
       player.mp = Math.min(player.maxMp, player.mp + 50);
-      playSfx(587, 0.12);
+      playArpeggio([523, 659, 880], 0.06, "sine", 0.07);
+      addShockwave(player.x + player.w / 2, player.y + player.h / 2, 52, "#80cbc4");
       addFloat(player.x + 24, player.y - 16, "+95 HP / +50 MP", "#80cbc4");
     } else if (player.gold >= 30) {
       player.gold -= 30;
       player.potions++;
+      playSfx(660, 880, 0.08, "triangle", 0.05);
       addFloat(player.x + 24, player.y - 16, "+1 Poción (-30G)", "#fff59d");
     }
   };
@@ -546,7 +753,8 @@
     if (state !== "PLAY") return;
     player.guardianIdx = (player.guardianIdx + 1) % GUARDIANS.length;
     const g = GUARDIANS[player.guardianIdx];
-    playSfx(698, 0.1);
+    playArpeggio([494, 659, 880], 0.055, "triangle", 0.055);
+    addShockwave(player.x + player.w / 2, player.y + player.h / 2, 48, g.color);
     addFloat(player.x + 24, player.y - 18, `Guardián: ${g.name}`, g.color);
   };
 
@@ -556,13 +764,28 @@
     if (player.weaponLv < 9 && (veteranMode || (player.gold >= cost && player.ores >= 1))) {
       if (!veteranMode) { player.gold -= cost; player.ores--; }
       player.weaponLv++;
-      playSfx(880, 0.15);
+      playArpeggio([587, 784, 988, 1175], 0.06, "square", 0.055);
+      addShockwave(player.x + player.w / 2, player.y + player.h / 2, 60, "#ffd54f");
       addFloat(player.x + 24, player.y - 20, `¡Arma +${player.weaponLv}!`, "#ffd54f");
       saveProgress();
     } else {
+      playSfx(210, 150, 0.1, "sawtooth", 0.04);
       addFloat(player.x + 24, player.y - 20, `Forja: ${cost}G + 1 Min`, "#ffab91");
     }
   };
+
+  // Botón de sonido en la barra superior
+  const topBar = document.querySelector(".top-bar");
+  const btnMute = document.createElement("button");
+  btnMute.className = "btn-top";
+  btnMute.id = "btnMute";
+  btnMute.textContent = "SFX ON";
+  btnMute.onclick = () => {
+    soundEnabled = !soundEnabled;
+    btnMute.textContent = soundEnabled ? "SFX ON" : "SFX OFF";
+    if (soundEnabled) playSfx(660, 880, 0.08, "triangle", 0.05);
+  };
+  topBar.appendChild(btnMute);
 
   document.getElementById("btnCheat").onclick = () => {
     veteranMode = !veteranMode;
@@ -571,14 +794,15 @@
       player.hp = player.maxHp;
       player.mp = player.maxMp;
     }
+    playArpeggio(veteranMode ? [440, 659, 880] : [659, 440], 0.07, "square", 0.05);
     showBanner(veteranMode ? "Modo Héroe Veterano ACTIVADO" : "Modo Aventura Clásica", 90);
   };
 
   window.addEventListener("keydown", e => {
     keys[e.key] = true;
     if (state === "SELECT") {
-      if (e.key === "ArrowRight") selectedClass = (selectedClass + 1) % 3;
-      if (e.key === "ArrowLeft") selectedClass = (selectedClass + 2) % 3;
+      if (e.key === "ArrowRight") { selectedClass = (selectedClass + 1) % 3; playSfx(520, 640, 0.05, "square", 0.04); }
+      if (e.key === "ArrowLeft") { selectedClass = (selectedClass + 2) % 3; playSfx(520, 640, 0.05, "square", 0.04); }
       if (e.key === "Enter" || e.key === " ") startGame(selectedClass, false);
     } else if (state === "PLAY") {
       if (e.key === " " || e.key === "j") performAttack(1, 68, 0);
@@ -590,6 +814,7 @@
   window.addEventListener("keyup", e => { keys[e.key] = false; });
 
   canvas.addEventListener("click", e => {
+    ensureAudio();
     if (state === "SELECT") {
       const cardW = Math.min(230, (canvas.width - 70) / 3);
       const startX = (canvas.width / 2) - (cardW * 1.5 + 14);
@@ -612,6 +837,7 @@
 
   function update() {
     if (bannerTimer > 0) bannerTimer--;
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - 0.8);
     if (state !== "PLAY") return;
 
     if (veteranMode) player.mp = player.maxMp;
@@ -629,7 +855,11 @@
       player.dirY = dy / len;
       player.x += player.dirX * player.spd;
       player.y += player.dirY * player.spd;
-      player.walkFrame += 0.2;
+      const prevStep = Math.floor(player.walkFrame);
+      player.walkFrame += 0.22;
+      if (Math.floor(player.walkFrame) !== prevStep && Math.floor(player.walkFrame) % 2 === 0) {
+        playSfx(135, 95, 0.035, "triangle", 0.02);
+      }
     }
 
     if (player.x > canvas.width - 42) {
@@ -647,6 +877,7 @@
     if (player.invuln > 0) player.invuln--;
 
     enemies.forEach(e => {
+      if (e.hitFlash > 0) e.hitFlash--;
       const vx = (player.x + player.w / 2) - (e.x + e.w / 2);
       const vy = (player.y + player.h / 2) - (e.y + e.h / 2);
       const dist = Math.hypot(vx, vy) || 1;
@@ -654,6 +885,7 @@
       if (e.boss && dist < 135 && e.cd <= 0) {
         e.telegraph = 28;
         e.cd = 95;
+        playSfx(190, 290, 0.16, "sawtooth", 0.045);
       }
       if (e.cd > 0) e.cd--;
       if (e.telegraph > 0) e.telegraph--;
@@ -666,34 +898,54 @@
         const dmg = Math.max(2, e.atk - Math.floor(player.def * 0.55));
         player.hp -= dmg;
         player.invuln = 36;
-        playSfx(145, 0.14, "sawtooth", 0.06);
+        playSfx(165, 65, 0.16, "sawtooth", 0.07);
+        addShake(7);
+        addShockwave(player.x + player.w / 2, player.y + player.h / 2, 46, "#ef5350");
         addFloat(player.x + 24, player.y - 12, `-${dmg}`, "#ef5350");
         if (player.hp <= 0) {
           player.hp = 0;
           state = "GAMEOVER";
+          playArpeggio([330, 262, 196, 131], 0.11, "sawtooth", 0.06);
         }
       }
     });
 
     floats.forEach(f => { f.y -= 0.8; f.life--; });
     floats = floats.filter(f => f.life > 0);
-    particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.life--; });
+    particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vx *= 0.94; p.vy *= 0.94; p.life--; });
     particles = particles.filter(p => p.life > 0);
+    shockwaves.forEach(sw => {
+      sw.life--;
+      sw.r += (sw.maxR - sw.r) * 0.25;
+    });
+    shockwaves = shockwaves.filter(sw => sw.life > 0);
   }
 
   function drawVillageStructures() {
-    [[0.28, "#b8342c", "FORJA"], [0.52, "#2767b0", "POSADA"], [0.75, "#3d8b40", "ANCIANO"]].forEach(([fx, roof, label], i) => {
-      const cx = canvas.width * fx, y = canvas.height * 0.34 - 46;
-      shadow(cx, y + 99, 54);
-      blit(houseSprite(roof, i), cx - 56, y, 2);
-      ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
-      ctx.fillStyle = "rgba(15,20,32,0.8)"; ctx.fillRect(cx - 30, y + 104, 60, 15);
-      ctx.fillStyle = "#ffe082"; ctx.fillText(label, cx, y + 115);
+    const px = player.x + player.w / 2;
+    const py = player.y + player.h / 2;
+    getVillageStations().forEach(st => {
+      const y = st.cy - 52;
+      shadow(st.cx, y + 99, 54);
+      blit(houseSprite(st.roof, st.icon), st.cx - 56, y, 2);
+      const near = Math.hypot(px - st.cx, py - st.cy) < 92;
+      ctx.font = "bold 11px monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = near ? "rgba(255, 213, 79, 0.92)" : "rgba(15, 20, 32, 0.84)";
+      ctx.fillRect(st.cx - 38, y + 104, 76, 15);
+      ctx.fillStyle = near ? "#111" : "#ffe082";
+      ctx.fillText(near ? `[ATK] ${st.label}` : st.label, st.cx, y + 115);
     });
   }
 
   function draw() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    if (screenShake > 0) {
+      const sx = (Math.random() - 0.5) * screenShake * 1.6;
+      const sy = (Math.random() - 0.5) * screenShake * 1.6;
+      ctx.translate(Math.round(sx), Math.round(sy));
+    }
+    ctx.clearRect(-20, -20, canvas.width + 40, canvas.height + 40);
 
     if (state === "SELECT") {
       ctx.fillStyle = "#101522";
@@ -735,6 +987,7 @@
         ctx.font = "bold 13px monospace";
         ctx.fillText("Toca abajo para CONTINUAR partida guardada", canvas.width / 2, canvas.height - 22);
       }
+      ctx.restore();
       return;
     }
 
@@ -758,32 +1011,44 @@
       blit(chestSprite(chest.opened), chest.x - 4, chest.y - 6, 2);
     }
 
-    // Portales izquierdo / derecho
     ctx.fillStyle = "rgba(255, 213, 79, 0.35)";
     ctx.fillRect(0, 62, 12, canvas.height - 62);
     ctx.fillRect(canvas.width - 12, 62, 12, canvas.height - 62);
 
-    // Enemigos
+    // Ondas expansivas (VFX)
+    shockwaves.forEach(sw => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife) * 0.75;
+      ctx.strokeStyle = sw.color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    });
+
     enemies.forEach(e => {
       if (e.telegraph > 0) {
-        ctx.fillStyle = "rgba(255, 82, 82, 0.24)";
+        ctx.fillStyle = "rgba(255, 82, 82, 0.28)";
         ctx.beginPath();
-        ctx.arc(e.x + e.w / 2, e.y + e.h / 2, e.w * 1.4, 0, Math.PI * 2);
+        ctx.arc(e.x + e.w / 2, e.y + e.h / 2, e.w * 1.45, 0, Math.PI * 2);
         ctx.fill();
       }
       const size = e.boss ? 96 : 64;
       shadow(e.x + e.w / 2, e.y + e.h + 2, size * 0.34);
-      // en la aldea no hay enemigos; las zonas 1-3 tienen su propia criatura
       const faceRight = player.x + player.w / 2 > e.x + e.w / 2;
       blit(enemySprite(player.zoneIdx, e.boss, tick % 2), e.x + e.w / 2 - size / 2, e.y + e.h - size + 4, size / 32,
         player.zoneIdx === 1 && faceRight);
+      if (e.hitFlash > 0) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+        ctx.fillRect(e.x, e.y, e.w, e.h);
+      }
       ctx.fillStyle = "#111";
       ctx.fillRect(e.x, e.y - 9, e.w, 6);
       ctx.fillStyle = e.boss ? "#ff7043" : "#66bb6a";
       ctx.fillRect(e.x, e.y - 9, e.w * Math.max(0, e.hp / e.maxHp), 6);
     });
 
-    // Héroe y Guardián
     shadow(player.x + player.w / 2, player.y + player.h + 6, 20);
     if (!(player.invuln > 0 && Math.floor(player.invuln / 4) % 2)) {
       blit(heroSprite(selectedClass, Math.floor(player.walkFrame) % 4), player.x - 8, player.y - 8, 2, player.dirX < -0.1);
@@ -803,13 +1068,13 @@
     if (player.atkTimer > 0) {
       const cx = player.x + player.w / 2, cy = player.y + player.h / 2;
       const dir = Math.atan2(player.dirY, player.dirX);
-      const t = 1 - player.atkTimer / 11, R = player.atkRadius * 0.8;
+      const t = 1 - player.atkTimer / 11, R = player.atkRadius * 0.82;
       ctx.save();
       ctx.globalAlpha = Math.min(1, player.atkTimer / 6);
-      ctx.fillStyle = g.color; ctx.shadowColor = g.color; ctx.shadowBlur = 14;
+      ctx.fillStyle = g.color; ctx.shadowColor = g.color; ctx.shadowBlur = 16;
       ctx.beginPath();
       ctx.arc(cx, cy, R, dir - 1.3, dir - 0.5 + t * 1.8);
-      ctx.arc(cx, cy, R * 0.68, dir - 0.5 + t * 1.8, dir - 1.3, true);
+      ctx.arc(cx, cy, R * 0.66, dir - 0.5 + t * 1.8, dir - 1.3, true);
       ctx.fill();
       ctx.restore();
     }
@@ -840,7 +1105,6 @@
       ctx.fillText(bannerText, canvas.width / 2, 86);
     }
 
-    // HUD superior compacto
     ctx.fillStyle = "rgba(10, 14, 22, 0.9)";
     ctx.fillRect(0, 0, canvas.width, 56);
     ctx.textAlign = "left";
@@ -878,6 +1142,7 @@
       ctx.font = "14px monospace";
       ctx.fillText("Toca la pantalla para volver a elegir héroe", canvas.width / 2, canvas.height / 2 + 20);
     }
+    ctx.restore();
   }
 
   function loop() {
