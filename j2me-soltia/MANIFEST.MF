@@ -1,0 +1,7 @@
+Manifest-Version: 1.0
+MIDlet-Name: Wind of Soltia
+MIDlet-Version: 1.0.0
+MIDlet-Vendor: SoltiaRetro
+MIDlet-1: Wind of Soltia, , SoltiaMIDlet
+MicroEdition-Profile: MIDP-2.0
+MicroEdition-Configuration: CLDC-1.1

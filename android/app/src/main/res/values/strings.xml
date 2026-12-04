@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Wind of Soltia</string>
+    <string name="title_activity_main">Wind of Soltia</string>
+    <string name="package_name">com.soltia.heroeslore</string>
+    <string name="custom_url_scheme">com.soltia.heroeslore</string>
+</resources>
