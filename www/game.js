@@ -28,96 +28,6 @@
     } catch (_) {}
   }
 
-  // Matrices de sprites pixelados 16x16:
-  // '.' transparente, 'H' casco/cabello, 'S' piel, 'A' armadura, 'C' capa/acento, 'W' arma, 'O' contorno oscuro
-  const HERO_SPRITE = [
-    ".....OOOOOO.....",
-    "....OHHHHHHO....",
-    "...OHHWWWWWHHO..",
-    "...OSSSSSSSSO...",
-    "....OSSSSSSO....",
-    ".....OOOOOO.....",
-    "...OOAAAAAAOO...",
-    "..OCWAAAAAAWCO..",
-    "..OCW.AAAA.WCO..",
-    "..OCW.AAAA.WCO..",
-    "...OO.AAAA.OO...",
-    ".....OOOOOO.....",
-    "....OAA..AAO....",
-    "....OAA..AAO....",
-    "...OOOO..OOOO...",
-    "................"
-  ];
-
-  const ENEMY_SPRITE = [
-    "....OOOOOOOO....",
-    "...ORRRRRRRRO...",
-    "..ORROOOOOORRO..",
-    "..ORRRO..ORRRO..",
-    "...ORRRRRRRRO...",
-    "....OOOOOOOO....",
-    "..OOOVVVVVVOOO..",
-    ".OOVVVVVVVVVVOO.",
-    ".OOVV.VVVV.VVOO.",
-    "..OO..VVVV..OO..",
-    ".....OV..VO.....",
-    "....OOV..VOO....",
-    "....OO....OO....",
-    "...OO......OO...",
-    "................",
-    "................"
-  ];
-
-  const BOSS_SPRITE = [
-    "..OO..OOOO..OO..",
-    ".OORROOOOOORROO.",
-    ".OORRRRRRRRRROO.",
-    "..ORROOOOOORRO..",
-    "...OORRRRRRROO..",
-    "....OOOOOOOO....",
-    ".OOOOVVVVVVVVOOO",
-    "OOVVVVWWWWWWVVVO",
-    "OOVVVVW.VV.WVVVO",
-    ".OOOVVVVVVVVVOOO",
-    "..OOVVV..VVVOO..",
-    "..OOVV....VVOO..",
-    ".OOOVV....VVVOOO",
-    ".OOOO......OOOO.",
-    "................",
-    "................"
-  ];
-
-  const TREE_SPRITE = [
-    "....OOOOOOOO....",
-    "..OOGGGGGGGGOO..",
-    ".OGGGGGGGGGGGGO.",
-    "OGGGGGGGGGGGGGGO",
-    "OGGGGGGGGGGGGGGO",
-    ".OGGGGGGGGGGGGO.",
-    "..OOOGGGGGGOOO..",
-    "....OOOOOOOO....",
-    "......OBBBO.....",
-    "......OBBBO.....",
-    "......OBBBO.....",
-    "......OBBBO.....",
-    ".....OBBBBBO....",
-    "....OOOOOOOO....",
-    "................",
-    "................"
-  ];
-
-  function drawPixelMatrix(matrix, x, y, scale, palette) {
-    for (let r = 0; r < matrix.length; r++) {
-      const row = matrix[r];
-      for (let c = 0; c < row.length; c++) {
-        const ch = row[c];
-        if (ch === "." || !palette[ch]) continue;
-        ctx.fillStyle = palette[ch];
-        ctx.fillRect(Math.floor(x + c * scale), Math.floor(y + r * scale), Math.ceil(scale), Math.ceil(scale));
-      }
-    }
-  }
-
   const CLASSES = [
     { name: "Caballero Espada", hp: 170, mp: 65, atk: 26, def: 15, spd: 3.1, armor: "#4da6ff", cape: "#c62828", weapon: "#eceff1" },
     { name: "Lancero del Viento", hp: 145, mp: 80, atk: 29, def: 11, spd: 3.7, armor: "#43a047", cape: "#fbc02d", weapon: "#e0f7fa" },
@@ -137,6 +47,207 @@
     { name: "Ruinas Antiguas", ground: "#4a443d", path: "#8c8275", border: "#2b2723", safe: false, quest: "Limpia las Ruinas y el Guardián" },
     { name: "Caverna Volcánica", ground: "#47201a", path: "#7d3528", border: "#260f0c", safe: false, quest: "Vence al Señor Ígneo de Soltia" }
   ];
+
+  // ===== ARTE PIXEL (generado por código, sin archivos externos) =====
+  const cache = {};
+  function mk(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+  function painter(g) {
+    return {
+      r(x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); },
+      e(cx, cy, rx, ry, c) { // elipse sin suavizado
+        g.fillStyle = c;
+        for (let y = -ry; y <= ry; y++) {
+          const w = Math.round(rx * Math.sqrt(1 - (y * y) / ((ry + 0.5) * (ry + 0.5))));
+          g.fillRect(cx - w, cy + y, w * 2, 1);
+        }
+      }
+    };
+  }
+  function outline(c, color = "#17111f") {
+    const g = c.getContext("2d"), { width: w, height: h } = c;
+    const src = g.getImageData(0, 0, w, h).data;
+    const solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && src[(y * w + x) * 4 + 3] > 0;
+    g.fillStyle = color;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
+      if (!solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) g.fillRect(x, y, 1, 1);
+  }
+  function shade(hex, f) {
+    const n = parseInt(hex.slice(1), 16);
+    const ch = s => Math.max(0, Math.min(255, Math.round(((n >> s) & 255) * f)));
+    return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+  }
+  function sprite(key, w, h, paint) {
+    if (!cache[key]) {
+      const c = mk(w, h);
+      paint(painter(c.getContext("2d")));
+      outline(c);
+      cache[key] = c;
+    }
+    return cache[key];
+  }
+
+  function heroSprite(cls, frame) {
+    const c = CLASSES[cls];
+    return sprite(`h${cls}_${frame}`, 32, 32, p => {
+      const A = c.armor, Ad = shade(A, 0.65), Al = shade(A, 1.35), C = c.cape, Cd = shade(C, 0.65);
+      const step = [0, 2, 0, -2][frame], bob = frame % 2;
+      // capa
+      p.r(8, 14 + bob, 8, 10, C); p.r(6, 19 + bob, 5, 7, C); p.r(6, 23 + bob, 3, 3, Cd); p.r(9, 16 + bob, 2, 9, Cd);
+      // piernas y botas
+      p.r(12 + step, 23, 3, 5, "#4a3b55"); p.r(17 - step, 23, 3, 5, "#5b4a68");
+      p.r(11 + step, 27, 5, 3, "#6d4126"); p.r(17 - step, 27, 5, 3, "#8a5430");
+      // torso
+      p.r(11, 15 + bob, 10, 9, A); p.r(11, 15 + bob, 3, 9, Ad); p.r(18, 16 + bob, 2, 5, Al);
+      p.r(11, 21 + bob, 10, 2, "#5d3a1a"); p.r(15, 21 + bob, 2, 2, "#ffd54f");
+      p.r(9, 15 + bob, 4, 4, Al); p.r(19, 15 + bob, 4, 4, Al);
+      // cabeza
+      p.r(11, 6 + bob, 11, 9, "#f6c39a"); p.r(11, 13 + bob, 11, 2, "#d99a76");
+      p.r(18, 9 + bob, 2, 3, "#2b1b3d"); p.r(18, 9 + bob, 1, 1, "#fff");
+      const H = ["#f2c14e", "#8d4a2f", "#d9d4f2"][cls];
+      p.r(10, 3 + bob, 12, 4, H); p.r(9, 5 + bob, 5, 8, H); p.r(13, 2 + bob, 6, 1, H);
+      p.r(19, 6 + bob, 3, 2, H); p.r(9, 10 + bob, 2, 4, shade(H, 0.7)); p.r(13, 3 + bob, 6, 1, shade(H, 1.2));
+      if (cls === 0) { p.r(10, 7 + bob, 12, 1, "#c62828"); p.r(7, 8 + bob, 3, 2, "#c62828"); }
+      // arma
+      if (cls === 0) {
+        p.r(24, 4 + bob, 3, 15, c.weapon); p.r(26, 5 + bob, 1, 14, "#90a4ae"); p.r(25, 3 + bob, 1, 1, c.weapon);
+        p.r(22, 19 + bob, 7, 2, "#ffca28"); p.r(24, 21 + bob, 3, 3, "#6d4126");
+      } else if (cls === 1) {
+        p.r(25, 6 + bob, 2, 23, "#a1713f"); p.r(24, 3 + bob, 4, 5, c.weapon); p.r(25, 1 + bob, 2, 2, c.weapon);
+        p.r(23, 8 + bob, 6, 2, "#fbc02d"); p.r(22, 10 + bob, 3, 3, "#e53935");
+      } else {
+        p.r(24, 5 + bob, 3, 14, c.weapon); p.r(25, 3 + bob, 1, 16, "#fff");
+        p.r(22, 19 + bob, 7, 2, "#29b6f6"); p.r(24, 21 + bob, 3, 3, "#4a2b6b");
+      }
+      // mano
+      p.r(21, 19 + bob, 4, 3, "#f6c39a");
+    });
+  }
+
+  // zona 1: lobo | zona 2: esqueleto | zona 3: demonio de lava
+  function enemySprite(zone, boss, frame) {
+    return sprite(`e${zone}_${boss}_${frame}`, 32, 32, p => {
+      const f = frame % 2;
+      if (zone === 1) {
+        const B = boss ? "#6a4c93" : "#7b6a5c", D = shade(B, 0.65), L = shade(B, 1.35);
+        p.e(18, 19 + f, 10, 6, B); p.e(19, 22 + f, 7, 2, L);
+        [[10, 0], [14, 1], [21, 0], [25, 1]].forEach(([x, k]) => p.r(x, 23, 3, 6 - ((k + f) % 2), k ? B : D));
+        p.r(27, 12 + f, 3, 7, D); p.r(28, 10 + f, 3, 4, L);
+        p.e(9, 14 + f, 6, 5, B); p.r(1, 15 + f, 6, 4, L); p.r(1, 15 + f, 2, 2, "#222");
+        p.r(7, 6 + f, 3, 5, D); p.r(12, 6 + f, 3, 5, B);
+        p.r(7, 12 + f, 2, 2, "#ff5252"); p.r(3, 19 + f, 1, 2, "#fff"); p.r(6, 19 + f, 1, 2, "#fff");
+        for (let x = 13; x < 25; x += 3) p.r(x, 12 + f, 2, 2, D);
+      } else if (zone === 2) {
+        const B = "#e8e0c8", D = "#a89f87";
+        p.e(16, 9 + f, 7, 6, B); p.r(12, 14 + f, 8, 3, B); p.r(12, 8 + f, 3, 3, "#1b1226"); p.r(18, 8 + f, 3, 3, "#1b1226");
+        p.r(13, 9 + f, 1, 1, "#4dfcff"); p.r(19, 9 + f, 1, 1, "#4dfcff"); p.r(14, 15 + f, 1, 2, D); p.r(17, 15 + f, 1, 2, D);
+        p.r(15, 17 + f, 2, 8, D);
+        [18, 20, 22].forEach(y => p.r(11, y + f, 10, 1, B));
+        p.r(8, 18 + f, 2, 7, B); p.r(22, 18 + f, 2, 7, B);
+        p.r(12, 24, 2, 6, B); p.r(18, 24, 2, 6, B); p.r(10, 29, 4, 2, D); p.r(18, 29, 4, 2, D);
+        p.r(25, 10 + f, 2, 17, "#8d6e63"); p.r(23, 8 + f, 6, 5, "#90a4ae");
+        if (boss) { p.r(9, 2 + f, 14, 3, "#ffca28"); [9, 15, 21].forEach(x => p.r(x, f, 2, 2, "#ffca28")); p.r(8, 17 + f, 16, 3, "#7b1fa2"); }
+      } else {
+        const B = boss ? "#8e1f1f" : "#d84315", D = shade(B, 0.65), L = "#ffb300";
+        p.r(2, 9 + f * 2, 8, 9, D); p.r(22, 9 + f * 2, 8, 9, D); p.r(2, 17 + f * 2, 3, 4, D); p.r(27, 17 + f * 2, 3, 4, D);
+        p.e(16, 20 + f, 7, 7, B); p.e(16, 11 + f, 6, 5, B); p.e(16, 21 + f, 3, 4, L); p.e(16, 22 + f, 1, 2, "#fff59d");
+        p.r(8, 3 + f, 3, 6, "#f5deb3"); p.r(21, 3 + f, 3, 6, "#f5deb3"); p.r(10, 7 + f, 2, 2, "#f5deb3"); p.r(20, 7 + f, 2, 2, "#f5deb3");
+        p.r(12, 10 + f, 3, 2, "#ffee58"); p.r(18, 10 + f, 3, 2, "#ffee58"); p.r(13, 14 + f, 7, 1, "#2b0b0b");
+        p.r(11, 26, 3, 5, D); p.r(19, 26, 3, 5, D);
+      }
+    });
+  }
+
+  function treeSprite(zone) {
+    return sprite(`t${zone}`, 40, 48, p => {
+      if (zone === 3) { // roca volcánica
+        p.e(20, 36, 15, 10, "#3a2a2a"); p.e(17, 31, 9, 8, "#52393a"); p.r(14, 26, 5, 2, "#7a5755");
+        p.r(22, 33, 2, 8, "#ff7043"); p.r(24, 39, 5, 2, "#ffb300"); return;
+      }
+      if (zone === 2) { // columna en ruinas
+        p.r(13, 12, 14, 30, "#9e978a"); p.r(13, 12, 4, 30, "#716b61"); p.r(23, 12, 2, 30, "#c4bdae");
+        p.r(10, 40, 20, 6, "#8a8377"); p.r(11, 9, 11, 4, "#b5ae9f"); p.r(19, 22, 2, 9, "#4f4a43"); p.r(13, 36, 7, 4, "#5d7a45"); return;
+      }
+      p.r(17, 30, 7, 15, "#6d4c41"); p.r(17, 30, 3, 15, "#4e342e"); p.r(13, 43, 15, 3, "#4e342e");
+      p.e(20, 22, 17, 12, "#1f5c33"); p.e(18, 17, 13, 10, "#2e7d42"); p.e(17, 11, 9, 7, "#43a052");
+      [[12, 8], [19, 6], [9, 17], [24, 15], [15, 22], [28, 22]].forEach(([x, y]) => p.r(x, y, 3, 2, "#7ccc5f"));
+    });
+  }
+
+  function houseSprite(roof, icon) {
+    return sprite("house" + icon, 56, 52, p => {
+      p.r(40, 6, 6, 14, "#8d8078"); p.r(39, 5, 8, 3, "#a89b92");
+      p.r(7, 24, 42, 24, "#e8d3a9"); p.r(7, 24, 42, 4, "#b89f76"); p.r(7, 24, 3, 24, "#6d4c41"); p.r(46, 24, 3, 24, "#6d4c41");
+      for (let i = 0; i < 20; i++) p.r(24 - i, 5 + i, 8 + i * 2, 1, i % 4 === 3 ? shade(roof, 0.65) : roof);
+      p.r(2, 25, 52, 2, shade(roof, 0.5));
+      p.r(23, 33, 10, 15, "#6d4126"); p.r(25, 35, 2, 13, "#8a5430"); p.r(30, 41, 2, 2, "#ffd54f");
+      [12, 37].forEach(x => { p.r(x, 31, 8, 8, "#ffe082"); p.r(x + 3, 31, 1, 8, "#6d4c41"); p.r(x, 34, 8, 1, "#6d4c41"); });
+      p.r(23, 16, 10, 8, "#5d4037");
+      if (icon === 0) { p.r(25, 18, 6, 2, "#cfd8dc"); p.r(27, 20, 2, 3, "#bcaaa4"); }
+      else if (icon === 1) { p.r(27, 17, 2, 2, "#fff"); p.r(25, 19, 6, 4, "#ef5350"); }
+      else { p.r(27, 17, 2, 4, "#ffee58"); p.r(27, 22, 2, 1, "#ffee58"); }
+      p.r(4, 48, 48, 2, "#8c8275");
+    });
+  }
+
+  function chestSprite(open) {
+    return sprite("chest" + open, 20, 18, p => {
+      p.r(2, 8, 16, 8, "#8d5524"); p.r(2, 8, 16, 1, "#5d3a1a");
+      if (open) { p.r(2, 2, 16, 4, "#6d4126"); p.r(3, 7, 14, 2, "#2b1b12"); }
+      else { p.r(2, 4, 16, 4, "#a86a30"); p.r(4, 3, 12, 1, "#c9853f"); }
+      p.r(5, open ? 9 : 3, 2, open ? 7 : 13, "#ffca28"); p.r(13, open ? 9 : 3, 2, open ? 7 : 13, "#ffca28");
+      if (!open) p.r(9, 8, 3, 4, "#ffee58");
+    });
+  }
+
+  // Fondo del mapa: se pinta una sola vez por zona y tamaño de pantalla
+  let bg = null, bgKey = "";
+  function background(zi) {
+    const key = `${zi}_${canvas.width}_${canvas.height}`;
+    if (key === bgKey) return bg;
+    const S = 3, w = Math.ceil(canvas.width / S), h = Math.ceil(canvas.height / S);
+    bg = mk(w, h); bgKey = key;
+    const p = painter(bg.getContext("2d"));
+    let seed = 71 + zi * 977;
+    const rnd = n => { seed = (seed * 16807) % 2147483647; return seed % n; };
+    const pal = [
+      ["#4c8c46", "#437d3f", "#5da250", "#c9a56b", "#b38f58"],
+      ["#2c5c38", "#265032", "#397046", "#80633f", "#6e5435"],
+      ["#6a6458", "#5d584e", "#7a7466", "#9d9484", "#878072"],
+      ["#4a2620", "#3d1f1b", "#5c3028", "#7d4a3a", "#693c30"]
+    ][zi];
+    p.r(0, 0, w, h, pal[0]);
+    for (let i = 0; i < w * h / 22; i++) p.r(rnd(w), rnd(h), 1 + rnd(3), 1, pal[1 + rnd(2)]);
+    const mid = Math.round(h * 0.52) + 6;
+    for (let x = 0; x < w; x++) {
+      const o = Math.round(Math.sin(x / 17) * 2);
+      p.r(x, mid + o - 7, 1, 15, pal[4]); p.r(x, mid + o - 5, 1, 11, pal[3]);
+    }
+    for (let i = 0; i < w / 3; i++) p.r(rnd(w), mid - 4 + rnd(9), 2, 1, pal[4]);
+    for (let i = 0; i < w * h / 700; i++) {
+      const x = rnd(w), y = rnd(h);
+      if (Math.abs(y - mid) < 10) continue;
+      if (zi < 2) {
+        p.r(x, y, 1, 3, pal[2]); p.r(x + 2, y + 1, 1, 2, pal[2]);
+        if (i % 4 === 0) { const f = ["#fff59d", "#f48fb1", "#fff"][rnd(3)]; p.r(x - 1, y - 1, 3, 1, f); p.r(x, y - 2, 1, 3, f); }
+      } else if (zi === 2) { p.r(x, y, 6, 4, pal[4]); p.r(x, y, 6, 1, pal[3]); p.r(x, y + 4, 6, 1, pal[1]); }
+      else if (i % 3 === 0) { p.e(x, y, 5 + rnd(4), 2, "#bf360c"); p.e(x, y, 3, 1, "#ffb300"); }
+      else p.r(x, y, 5, 1, "#2a1210");
+    }
+    return bg;
+  }
+
+  function blit(img, x, y, s, flip = false) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(Math.round(x + (flip ? img.width * s : 0)), Math.round(y));
+    if (flip) ctx.scale(-1, 1);
+    ctx.drawImage(img, 0, 0, img.width * s, img.height * s);
+    ctx.restore();
+  }
+  function shadow(x, y, rx) {
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.beginPath(); ctx.ellipse(x, y, rx, rx * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+  }
 
   let state = "SELECT";
   let selectedClass = 0;
@@ -189,7 +300,8 @@
       const raw = localStorage.getItem("soltia_save_v2");
       if (!raw) return false;
       const d = JSON.parse(raw);
-      const c = CLASSES[d.selectedClass || 0] || CLASSES[0];
+      selectedClass = CLASSES[d.selectedClass] ? d.selectedClass : 0;
+      const c = CLASSES[selectedClass];
       Object.assign(player, c, {
         className: c.name,
         lv: d.lv || 1, exp: d.exp || 0, nextExp: d.nextExp || 50,
@@ -570,31 +682,13 @@
   }
 
   function drawVillageStructures() {
-    const stations = [
-      { x: canvas.width * 0.28 - 32, y: canvas.height * 0.34 - 28, roof: "#b71c1c", wall: "#d7ccc8", label: "FORJA" },
-      { x: canvas.width * 0.52 - 32, y: canvas.height * 0.34 - 28, roof: "#1565c0", wall: "#eceff1", label: "POSADA" },
-      { x: canvas.width * 0.75 - 32, y: canvas.height * 0.34 - 28, roof: "#2e7d32", wall: "#ffe0b2", label: "ANCIANO" }
-    ];
-    stations.forEach(s => {
-      ctx.fillStyle = s.wall;
-      ctx.fillRect(s.x, s.y + 18, 64, 34);
-      ctx.strokeStyle = "#212121";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(s.x, s.y + 18, 64, 34);
-
-      ctx.fillStyle = s.roof;
-      ctx.beginPath();
-      ctx.moveTo(s.x - 6, s.y + 18);
-      ctx.lineTo(s.x + 32, s.y - 2);
-      ctx.lineTo(s.x + 70, s.y + 18);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = "#fff";
-      ctx.font = "bold 11px monospace";
-      ctx.textAlign = "center";
-      ctx.fillText(s.label, s.x + 32, s.y - 6);
+    [[0.28, "#b8342c", "FORJA"], [0.52, "#2767b0", "POSADA"], [0.75, "#3d8b40", "ANCIANO"]].forEach(([fx, roof, label], i) => {
+      const cx = canvas.width * fx, y = canvas.height * 0.34 - 46;
+      shadow(cx, y + 99, 54);
+      blit(houseSprite(roof, i), cx - 56, y, 2);
+      ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(15,20,32,0.8)"; ctx.fillRect(cx - 30, y + 104, 60, 15);
+      ctx.fillStyle = "#ffe082"; ctx.fillText(label, cx, y + 115);
     });
   }
 
@@ -623,9 +717,7 @@
         ctx.fillRect(x, y, cardW, 195);
         ctx.strokeRect(x, y, cardW, 195);
 
-        drawPixelMatrix(HERO_SPRITE, x + cardW / 2 - 24, y + 14, 3, {
-          O: "#111", H: "#ffe082", S: "#ffcc99", A: c.armor, C: c.cape, W: c.weapon
-        });
+        blit(heroSprite(i, Math.floor(Date.now() / 220) % 4), x + cardW / 2 - 32, y + 2, 2);
 
         ctx.fillStyle = "#fff";
         ctx.font = "bold 13px monospace";
@@ -647,33 +739,23 @@
     }
 
     const z = ZONES[player.zoneIdx];
-    ctx.fillStyle = z.ground;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const tick = Math.floor(Date.now() / 160);
+    ctx.imageSmoothingEnabled = false;
+    const map = background(player.zoneIdx);
+    ctx.drawImage(map, 0, 0, map.width * 3, map.height * 3);
 
-    // Sendero principal horizontal
-    ctx.fillStyle = z.path;
-    ctx.fillRect(0, canvas.height * 0.52 - 18, canvas.width, 36);
-
-    // Árboles pixelados perimetrales
-    for (let tx = 36; tx < canvas.width - 40; tx += 110) {
-      drawPixelMatrix(TREE_SPRITE, tx, 64, 2.5, {
-        O: "#0d1b10", G: z.border, B: "#5d4037"
-      });
-      drawPixelMatrix(TREE_SPRITE, tx + 35, canvas.height - 108, 2.5, {
-        O: "#0d1b10", G: z.border, B: "#5d4037"
-      });
+    const tree = treeSprite(player.zoneIdx);
+    for (let tx = 20, i = 0; tx < canvas.width - 60; tx += 110, i++) {
+      shadow(tx + 40, 146 + (i % 2) * 8, 30);
+      blit(tree, tx, 56 + (i % 2) * 8, 2, i % 2 === 1);
+      blit(tree, tx + 35, canvas.height - 96 - (i % 3) * 6, 2, i % 2 === 0);
     }
 
-    if (z.safe) {
-      drawVillageStructures();
-    }
+    if (z.safe) drawVillageStructures();
 
     if (chest) {
-      ctx.fillStyle = chest.opened ? "#6d4c41" : "#ffb300";
-      ctx.fillRect(chest.x, chest.y, 32, 24);
-      ctx.strokeStyle = "#212121";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(chest.x, chest.y, 32, 24);
+      shadow(chest.x + 16, chest.y + 28, 20);
+      blit(chestSprite(chest.opened), chest.x - 4, chest.y - 6, 2);
     }
 
     // Portales izquierdo / derecho
@@ -689,10 +771,12 @@
         ctx.arc(e.x + e.w / 2, e.y + e.h / 2, e.w * 1.4, 0, Math.PI * 2);
         ctx.fill();
       }
-      const sc = e.boss ? 4 : 2.75;
-      drawPixelMatrix(e.boss ? BOSS_SPRITE : ENEMY_SPRITE, e.x, e.y, sc, {
-        O: "#111", R: e.boss ? "#ffab00" : "#e53935", V: e.boss ? "#6a1b9a" : "#4e342e", W: "#fff59d"
-      });
+      const size = e.boss ? 96 : 64;
+      shadow(e.x + e.w / 2, e.y + e.h + 2, size * 0.34);
+      // en la aldea no hay enemigos; las zonas 1-3 tienen su propia criatura
+      const faceRight = player.x + player.w / 2 > e.x + e.w / 2;
+      blit(enemySprite(player.zoneIdx, e.boss, tick % 2), e.x + e.w / 2 - size / 2, e.y + e.h - size + 4, size / 32,
+        player.zoneIdx === 1 && faceRight);
       ctx.fillStyle = "#111";
       ctx.fillRect(e.x, e.y - 9, e.w, 6);
       ctx.fillStyle = e.boss ? "#ff7043" : "#66bb6a";
@@ -700,29 +784,34 @@
     });
 
     // Héroe y Guardián
-    const bob = Math.sin(player.walkFrame) * 3;
-    drawPixelMatrix(HERO_SPRITE, player.x, player.y + bob, 3, {
-      O: "#111", H: "#ffe082", S: "#ffcc99", A: player.armor, C: player.cape, W: player.weapon
-    });
+    shadow(player.x + player.w / 2, player.y + player.h + 6, 20);
+    if (!(player.invuln > 0 && Math.floor(player.invuln / 4) % 2)) {
+      blit(heroSprite(selectedClass, Math.floor(player.walkFrame) % 4), player.x - 8, player.y - 8, 2, player.dirX < -0.1);
+    }
 
     const g = GUARDIANS[player.guardianIdx];
     const ang = Date.now() * 0.0045;
     const gx = player.x + player.w / 2 + Math.cos(ang) * 34;
     const gy = player.y + player.h / 2 + Math.sin(ang) * 34;
-    ctx.fillStyle = g.color;
-    ctx.beginPath();
-    ctx.arc(gx, gy, 8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#fff";
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    ctx.save();
+    ctx.shadowColor = g.color; ctx.shadowBlur = 16; ctx.fillStyle = g.color;
+    ctx.beginPath(); ctx.arc(gx, gy, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0; ctx.fillStyle = "#fff";
+    ctx.fillRect(gx - 3, gy - 3, 3, 3);
+    ctx.restore();
 
     if (player.atkTimer > 0) {
-      ctx.strokeStyle = g.color;
-      ctx.lineWidth = 4;
+      const cx = player.x + player.w / 2, cy = player.y + player.h / 2;
+      const dir = Math.atan2(player.dirY, player.dirX);
+      const t = 1 - player.atkTimer / 11, R = player.atkRadius * 0.8;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, player.atkTimer / 6);
+      ctx.fillStyle = g.color; ctx.shadowColor = g.color; ctx.shadowBlur = 14;
       ctx.beginPath();
-      ctx.arc(player.x + player.w / 2, player.y + player.h / 2, player.atkRadius * 0.75, -0.8, 0.8);
-      ctx.stroke();
+      ctx.arc(cx, cy, R, dir - 1.3, dir - 0.5 + t * 1.8);
+      ctx.arc(cx, cy, R * 0.68, dir - 0.5 + t * 1.8, dir - 1.3, true);
+      ctx.fill();
+      ctx.restore();
     }
 
     particles.forEach(p => {
@@ -733,6 +822,9 @@
     ctx.textAlign = "center";
     ctx.font = "bold 13px monospace";
     floats.forEach(f => {
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#111";
+      ctx.strokeText(f.text, f.x, f.y);
       ctx.fillStyle = f.color;
       ctx.fillText(f.text, f.x, f.y);
     });
