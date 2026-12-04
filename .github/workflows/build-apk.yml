@@ -45,7 +45,7 @@ jobs:
           curl -fL "https://repo1.maven.org/maven2/net/sf/proguard/proguard-base/6.2.2/proguard-base-6.2.2.jar" -o j2me-tools/proguard.jar
       - name: Compile, Preverify and Package JAR/JAD
         run: |
-          javac -source 1.3 -target 1.3 \
+          javac -source 1.4 -target 1.4 \
             -bootclasspath j2me-tools/cldcapi11.jar:j2me-tools/midpapi20.jar \
             -d j2me-soltia/build/classes \
             j2me-soltia/src/SoltiaMIDlet.java

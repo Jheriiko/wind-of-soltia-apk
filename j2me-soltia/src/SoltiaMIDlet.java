@@ -1,3 +1,4 @@
+import javax.microedition.media.*;
 import javax.microedition.midlet.*;
 import javax.microedition.lcdui.*;
 import javax.microedition.lcdui.game.*;
